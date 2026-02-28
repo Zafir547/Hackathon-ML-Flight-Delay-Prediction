@@ -1,4 +1,4 @@
-# ✈️ FlightIQ — Flight Delay Prediction
+# ✈️ FlightIQ - Flight Delay Prediction
 
 ## 📁 Project Structure
 
@@ -96,9 +96,9 @@ models_saved/  ────┘
 
 ## ☁️ AWS Deploy (Free Tier)
 
-1. ECR mein Docker image push karo
-2. EC2 t2.micro launch karo
-3. Docker container run karo
-4. GitHub Actions se auto-deploy
+1. ECR mein Docker image push 
+2. EC2 t2.medium launch 
+3. Docker container run 
+4. GitHub Actions  auto-deploy
 
 See `.github/workflows/deploy.yml` for details.
