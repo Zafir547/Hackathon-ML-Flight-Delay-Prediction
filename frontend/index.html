@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>✈️ FlightIQ — Delay Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:      #0a0e1a;
+      --surface: #111827;
+      --border:  #1e2d45;
+      --accent:  #00d4ff;
+      --accent2: #ff6b35;
+      --green:   #00e5a0;
+      --red:     #ff4757;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --font:    'Syne', sans-serif;
+      --mono:    'DM Mono', monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: var(--font); min-height: 100vh; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px; pointer-events: none; z-index: 0;
+    }
+    header {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 40px; border-bottom: 1px solid var(--border);
+      background: rgba(10,14,26,0.85); backdrop-filter: blur(12px);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em; }
+    .logo span { color: var(--accent); }
+    .api-status { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: background 0.3s; }
+    .dot.online  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.offline { background: var(--red);   box-shadow: 0 0 8px var(--red);   }
+    main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 40px 24px 80px; }
+    .hero { text-align: center; margin-bottom: 48px; animation: fadeUp 0.6s ease both; }
+    .hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero p { margin-top: 12px; color: var(--muted); font-size: 1rem; font-family: var(--mono); }
+    .grid { display: grid; grid-template-columns: 1fr 420px; gap: 24px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; animation: fadeUp 0.6s ease both; }
+    .card-title { font-size: 0.7rem; font-family: var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 20px; }
+    .form-section-label {
+      grid-column: 1 / -1; font-size: 0.65rem; font-family: var(--mono);
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent2);
+      padding: 6px 0 2px; border-bottom: 1px solid var(--border); margin-top: 4px;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 0.72rem; font-family: var(--mono); color: var(--muted); letter-spacing: 0.06em; }
+    input, select {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 14px; color: var(--text); font-family: var(--mono); font-size: 0.9rem;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s; -webkit-appearance: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,212,255,0.12); }
+    select option { background: var(--surface); }
+    .btn-predict {
+      width: 100%; margin-top: 12px; padding: 14px; background: var(--accent); color: var(--bg);
+      border: none; border-radius: 10px; font-family: var(--font); font-weight: 700;
+      font-size: 1rem; letter-spacing: 0.04em; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+    }
+    .btn-predict:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,212,255,0.3); }
+    .btn-predict:active:not(:disabled) { transform: translateY(0); }
+    .btn-predict:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 28px; display: flex; flex-direction: column; gap: 24px;
+      animation: fadeUp 0.6s ease both; animation-delay: 0.1s;
+    }
+    .verdict {
+      text-align: center; padding: 24px 20px; border-radius: 12px;
+      background: rgba(255,255,255,0.02); border: 1px solid var(--border); transition: all 0.4s ease;
+    }
+    .verdict-icon { font-size: 3rem; line-height: 1; margin-bottom: 8px; }
+    .verdict-label { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; transition: color 0.3s; }
+    .verdict-sub { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+    .verdict.delayed  { border-color: rgba(255,71,87,0.4);  background: rgba(255,71,87,0.05); }
+    .verdict.ontime   { border-color: rgba(0,229,160,0.4);  background: rgba(0,229,160,0.05); }
+    .verdict.delayed .verdict-label { color: var(--red);   }
+    .verdict.ontime  .verdict-label { color: var(--green); }
+    .prob-section { display: flex; flex-direction: column; gap: 10px; }
+    .prob-header { display: flex; justify-content: space-between; align-items: center; }
+    .prob-label { font-size: 0.72rem; font-family: var(--mono); color: var(--muted); letter-spacing: 0.06em; }
+    .prob-value { font-size: 1.4rem; font-weight: 700; font-family: var(--mono); }
+    .prob-bar-track { height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prob-bar-fill { height: 100%; border-radius: 99px; width: 0%; transition: width 0.8s cubic-bezier(0.34,1.56,0.64,1), background 0.3s; }
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .stat-box .s-label { font-size: 0.65rem; font-family: var(--mono); color: var(--muted); letter-spacing: 0.08em; }
+    .stat-box .s-value { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+    .logs-section { margin-top: 24px; animation: fadeUp 0.6s ease both; animation-delay: 0.2s; }
+    .logs-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .refresh-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 14px; border-radius: 6px; font-family: var(--mono); font-size: 0.72rem;
+      cursor: pointer; transition: border-color 0.2s, color 0.2s;
+    }
+    .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .log-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.78rem; }
+    .log-table th { text-align: left; padding: 8px 12px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 500; letter-spacing: 0.06em; }
+    .log-table td { padding: 10px 12px; border-bottom: 1px solid rgba(30,45,69,0.5); vertical-align: middle; }
+    .log-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
+    .badge-delayed { background: rgba(255,71,87,0.15); color: var(--red);   }
+    .badge-ontime  { background: rgba(0,229,160,0.15); color: var(--green); }
+    .empty-state { text-align: center; padding: 32px; color: var(--muted); font-family: var(--mono); font-size: 0.85rem; }
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 8px; }
+    #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 20px; font-family: var(--mono); font-size: 0.82rem; z-index: 999; transform: translateY(60px); opacity: 0; transition: all 0.3s ease; max-width: 300px; }
+    #toast.show  { transform: translateY(0); opacity: 1; }
+    #toast.error { border-color: var(--red); color: var(--red); }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">✈️ Flight<span>IQ</span></div>
+  <div class="api-status">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">checking api...</span>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>Will your flight be <em>delayed?</em></h1>
+    <p>ML-powered prediction · XGBoost · FastAPI backend</p>
+  </div>
+
+  <div class="grid">
+
+    <!-- ── Left: Form ── -->
+    <div class="card">
+      <div class="card-title">flight parameters</div>
+      <div class="form-grid">
+
+        <!-- Section 1: Flight Info -->
+        <div class="form-section-label">flight info</div>
+
+        <div class="form-group">
+          <label>AIRLINE</label>
+          <select id="airline">
+            <option value="AA">AA — American</option>
+            <option value="DL">DL — Delta</option>
+            <option value="UA">UA — United</option>
+            <option value="WN">WN — Southwest</option>
+            <option value="B6">B6 — JetBlue</option>
+            <option value="AS">AS — Alaska</option>
+            <option value="NK">NK — Spirit</option>
+            <option value="F9">F9 — Frontier</option>
+            <option value="YX">YX — Republic</option>
+            <option value="OO">OO — SkyWest</option>
+            <option value="MQ">MQ — Envoy</option>
+            <option value="G4">G4 — Allegiant</option>
+            <option value="HA">HA — Hawaiian</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>DISTANCE (miles)</label>
+          <input type="number" id="distance" value="1200" min="50" max="6000"/>
+        </div>
+
+        <div class="form-group">
+          <label>DAY OF WEEK</label>
+          <select id="day_of_week">
+            <option value="0">Monday</option>
+            <option value="1">Tuesday</option>
+            <option value="2">Wednesday</option>
+            <option value="3" selected>Thursday</option>
+            <option value="4">Friday</option>
+            <option value="5">Saturday</option>
+            <option value="6">Sunday</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>MONTH</label>
+          <select id="month">
+            <option value="1">January</option>
+            <option value="2">February</option>
+            <option value="3">March</option>
+            <option value="4">April</option>
+            <option value="5">May</option>
+            <option value="6">June</option>
+            <option value="7" selected>July</option>
+            <option value="8">August</option>
+            <option value="9">September</option>
+            <option value="10">October</option>
+            <option value="11">November</option>
+            <option value="12">December</option>
+          </select>
+        </div>
+
+        <!-- Section 2: Timing -->
+        <div class="form-section-label">timing</div>
+
+        <div class="form-group">
+          <label>DEP DELAY (min)</label>
+          <input type="number" id="dep_delay" value="0" min="-90" max="3000"/>
+        </div>
+
+        <div class="form-group">
+          <label>TAXI OUT (min)</label>
+          <input type="number" id="taxi_out" value="15" min="0" max="184"/>
+        </div>
+
+        <div class="form-group full">
+          <label>TAXI IN (min)</label>
+          <input type="number" id="taxi_in" value="7" min="0" max="249"/>
+        </div>
+
+        <!-- Section 3: Delay Breakdown -->
+        <div class="form-section-label">delay breakdown &nbsp;<span style="color:var(--muted);font-size:0.6rem">(0 if unknown)</span></div>
+
+        <div class="form-group">
+          <label>WEATHER DELAY (min)</label>
+          <input type="number" id="delay_due_weather" value="0" min="0" max="1653"/>
+        </div>
+
+        <div class="form-group">
+          <label>CARRIER DELAY (min)</label>
+          <input type="number" id="delay_due_carrier" value="0" min="0" max="2934"/>
+        </div>
+
+        <div class="form-group">
+          <label>NAS DELAY (min)</label>
+          <input type="number" id="delay_due_nas" value="0" min="0" max="1741"/>
+        </div>
+
+        <div class="form-group">
+          <label>LATE AIRCRAFT (min)</label>
+          <input type="number" id="delay_due_late_aircraft" value="0" min="0" max="2557"/>
+        </div>
+
+      </div>
+      <button class="btn-predict" id="predictBtn" onclick="predict()">
+        RUN PREDICTION
+      </button>
+    </div>
+
+    <!-- ── Right: Result ── -->
+    <div class="result-card">
+      <div class="card-title">prediction output</div>
+
+      <div class="verdict" id="verdict">
+        <div class="verdict-icon">🛫</div>
+        <div class="verdict-label" id="verdictLabel">—</div>
+        <div class="verdict-sub" id="verdictSub">Run a prediction to see results</div>
+      </div>
+
+      <div class="prob-section">
+        <div class="prob-header">
+          <span class="prob-label">DELAY PROBABILITY</span>
+          <span class="prob-value" id="probValue">—</span>
+        </div>
+        <div class="prob-bar-track">
+          <div class="prob-bar-fill" id="probBar"></div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="s-label">CONFIDENCE</div>
+          <div class="s-value" id="confidence">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-label">MODEL USED</div>
+          <div class="s-value" id="modelUsed">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-label">RESPONSE TIME</div>
+          <div class="s-value" id="respTime">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-label">TIMESTAMP</div>
+          <div class="s-value" id="timestamp" style="font-size:0.78rem">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Logs ── -->
+  <div class="logs-section">
+    <div class="card">
+      <div class="logs-header">
+        <div class="card-title" style="margin:0">inference log</div>
+        <button class="refresh-btn" onclick="loadLogs()">↻ refresh</button>
+      </div>
+      <div id="logsContainer">
+        <div class="empty-state">No predictions yet. Run your first prediction above.</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+  const API = "http://localhost:8000";
+
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+      const d = await r.json();
+      document.getElementById("statusDot").className    = "dot online";
+      document.getElementById("statusText").textContent = `api online · ${d.model}`;
+    } catch {
+      document.getElementById("statusDot").className    = "dot offline";
+      document.getElementById("statusText").textContent = "api offline";
+    }
+  }
+
+  async function predict() {
+    const btn = document.getElementById("predictBtn");
+    btn.disabled  = true;
+    btn.innerHTML = '<span class="spinner"></span>predicting...';
+    const t0      = performance.now();
+
+    // ← Exact match with FlightInput in main.py
+    const payload = {
+      airline:                 document.getElementById("airline").value,
+      distance:                +document.getElementById("distance").value,
+      day_of_week:             +document.getElementById("day_of_week").value,
+      month:                   +document.getElementById("month").value,
+      dep_delay:               +document.getElementById("dep_delay").value,
+      delay_due_weather:       +document.getElementById("delay_due_weather").value,
+      delay_due_carrier:       +document.getElementById("delay_due_carrier").value,
+      delay_due_nas:           +document.getElementById("delay_due_nas").value,
+      delay_due_late_aircraft: +document.getElementById("delay_due_late_aircraft").value,
+      taxi_out:                +document.getElementById("taxi_out").value,
+      taxi_in:                 +document.getElementById("taxi_in").value,
+    };
+
+    try {
+      const r = await fetch(`${API}/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!r.ok) {
+        const err = await r.json();
+        throw new Error(err.detail || `API error ${r.status}`);
+      }
+
+      const d    = await r.json();
+      const ms   = Math.round(performance.now() - t0);
+      const prob = d.delay_probability;
+
+      const isDelayed = d.prediction === "Delayed";
+      document.getElementById("verdict").className       = "verdict " + (isDelayed ? "delayed" : "ontime");
+      document.querySelector(".verdict-icon").textContent = isDelayed ? "⚠️" : "✅";
+      document.getElementById("verdictLabel").textContent = d.prediction;
+      document.getElementById("verdictSub").textContent   =
+        isDelayed ? "This flight is likely to be delayed." : "This flight looks on time.";
+
+      const pct = Math.round(prob * 100);
+      document.getElementById("probValue").textContent = `${pct}%`;
+      const bar = document.getElementById("probBar");
+      bar.style.width      = pct + "%";
+      bar.style.background = isDelayed
+        ? "linear-gradient(90deg, #ff6b35, #ff4757)"
+        : "linear-gradient(90deg, #00c9a7, #00e5a0)";
+
+      document.getElementById("confidence").textContent = d.confidence;
+      document.getElementById("modelUsed").textContent  = d.model_used;
+      document.getElementById("respTime").textContent   = `${ms} ms`;
+      document.getElementById("timestamp").textContent  = new Date(d.timestamp).toLocaleTimeString();
+
+      loadLogs();
+      showToast(`Prediction: ${d.prediction} (${pct}%)`, false);
+
+    } catch (e) {
+      showToast(
+        e.message.includes("fetch") || e.message.includes("API")
+          ? "API offline. Run: uvicorn api.main:app --reload"
+          : e.message,
+        true
+      );
+    } finally {
+      btn.disabled  = false;
+      btn.innerHTML = "RUN PREDICTION";
+    }
+  }
+
+  async function loadLogs() {
+    try {
+      const r = await fetch(`${API}/inference-logs`);
+      const d = await r.json();
+      const container = document.getElementById("logsContainer");
+
+      if (!d.recent_10 || d.recent_10.length === 0) {
+        container.innerHTML = '<div class="empty-state">No predictions logged yet.</div>';
+        return;
+      }
+
+      const rows = [...d.recent_10].reverse().map(l => {
+        const isD = l.prediction === "Delayed";
+        const pct = Math.round(l.probability * 100);
+        return `
+          <tr>
+            <td>${new Date(l.timestamp).toLocaleTimeString()}</td>
+            <td>${l.airline}</td>
+            <td>${l.distance}</td>
+            <td>${l.dep_delay ?? "—"}</td>
+            <td>${pct}%</td>
+            <td><span class="badge ${isD ? "badge-delayed" : "badge-ontime"}">${l.prediction}</span></td>
+          </tr>`;
+      }).join("");
+
+      container.innerHTML = `
+        <div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-bottom:12px">
+          Total: ${d.total_predictions} &nbsp;|&nbsp;
+          Delayed: ${d.delayed} &nbsp;|&nbsp;
+          Delay rate: ${Math.round(d.delay_rate * 100)}%
+        </div>
+        <table class="log-table">
+          <thead>
+            <tr><th>TIME</th><th>AIRLINE</th><th>DIST</th><th>DEP DLY</th><th>PROB</th><th>VERDICT</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    } catch { /* silently fail if api offline */ }
+  }
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.className   = "show" + (isError ? " error" : "");
+    setTimeout(() => { t.className = ""; }, 3500);
+  }
+
+  checkHealth();
+  setInterval(checkHealth, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "model_name": "XGBoost",
+  "roc_auc": 1.0,
+  "f1": 0.9985,
+  "accuracy": 0.9995,
+  "features": [
+    "DEP_DELAY",
+    "DISTANCE",
+    "DAY_OF_WEEK",
+    "MONTH",
+    "IS_WEEKEND",
+    "IS_HOLIDAY_SEASON",
+    "DISTANCE_BUCKET",
+    "AIRLINE_CODE",
+    "DELAY_DUE_WEATHER",
+    "DELAY_DUE_CARRIER",
+    "DELAY_DUE_NAS",
+    "DELAY_DUE_LATE_AIRCRAFT",
+    "TAXI_OUT",
+    "TAXI_IN"
+  ],
+  "use_scaled": false
+}
